@@ -1,8 +1,14 @@
 #pragma once
 #include <string>
 
-class IHardwareId {
+struct DeviceConfig {
+    std::string deviceId;
+    bool isRegistered;
+};
+
+class IDeviceStore {
 public:
-    virtual ~IHardwareId() = default;
-    virtual std::string GetSerialNumber() = 0; // Pure virtual function
+    virtual ~IDeviceStore() = default;
+    virtual void SaveConfig(const DeviceConfig& config) = 0;
+    virtual DeviceConfig LoadConfig() = 0;
 };

@@ -1,9 +1,8 @@
 #pragma once
-#include "DeviceConfig.h"
+#include <string>
 
-class IDeviceStore {
+class IHardwareId {
 public:
-    virtual ~IDeviceStore() = default;
-    virtual void SaveConfig(const DeviceConfig& config) = 0;
-    virtual DeviceConfig LoadConfig() = 0;
+    virtual ~IHardwareId() = default;
+    virtual std::string GetSerialNumber() = 0;
 };

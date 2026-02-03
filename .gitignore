@@ -361,3 +361,20 @@ MigrationBackup/
 
 # Fody - auto-generated XML schema
 FodyWeavers.xsd
+
+
+# Ignore Visual Studio temporary files
+.vs/
+out/
+build/
+CMakeSettings.json
+
+# Ignore vcpkg binary downloads (we only want the vcpkg.json manifest)
+vcpkg_installed/
+vcpkg/
+
+# Ignore compiled executables
+*.exe
+*.dll
+*.pdb
+*.ilk
