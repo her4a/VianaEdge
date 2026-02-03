@@ -378,3 +378,13 @@ vcpkg/
 *.dll
 *.pdb
 *.ilk
+
+# Ignore build folders
+out/
+build/
+vcpkg_installed/
+.vscode/
+
+# Ignore local database
+*.db
+*.db-journal

@@ -1,14 +1,29 @@
+// #pragma once
+// #include <string>
+
+// struct DeviceConfig {
+//     std::string deviceId;
+//     bool isRegistered;
+// };
+
+// class IDeviceStore {
+// public:
+//     virtual ~IDeviceStore() = default;
+//     virtual void SaveConfig(const DeviceConfig& config) = 0;
+//     virtual DeviceConfig LoadConfig() = 0;
+// };
+
 #pragma once
-#include <string>
+#include "DeviceConfig.h" // Must include the struct definition
 
-struct DeviceConfig {
-    std::string deviceId;
-    bool isRegistered;
-};
+namespace VianaEdge::Domain {
+    class IDeviceStore {
+    public:
+        virtual ~IDeviceStore() = default;
 
-class IDeviceStore {
-public:
-    virtual ~IDeviceStore() = default;
-    virtual void SaveConfig(const DeviceConfig& config) = 0;
-    virtual DeviceConfig LoadConfig() = 0;
-};
+        // The "Law": You must implement these exactly as written here.
+        // We use 'const DeviceConfig&' for efficiency (avoids copying).
+        virtual void SaveConfig(const DeviceConfig& config) = 0;
+        virtual DeviceConfig LoadConfig() = 0;
+    };
+}
