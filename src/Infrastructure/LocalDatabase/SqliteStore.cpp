@@ -1,23 +1,15 @@
 #include "SqliteStore.h"
 #include <iostream>
 
-// 1. WRAP EVERYTHING IN THE NAMESPACE
 namespace VianaEdge::Infrastructure {
 
-    // Constructor: Connect to DB and Create Table
+    // Constructor: Just opens the DB and calls InitTables
     SqliteStore::SqliteStore(const std::string& dbPath) {
         int rc = sqlite3_open(dbPath.c_str(), &db);
         if (rc) {
             std::cerr << "[DB Error] Can't open database: " << sqlite3_errmsg(db) << std::endl;
         } else {
-            // Create the table immediately
-            const char* sql = "CREATE TABLE IF NOT EXISTS config (id INTEGER PRIMARY KEY, device_id TEXT, registered INTEGER);";
-            char* errMsg = 0;
-            rc = sqlite3_exec(db, sql, 0, 0, &errMsg);
-            if (rc != SQLITE_OK) {
-                std::cerr << "[DB Error] SQL error: " << errMsg << std::endl;
-                sqlite3_free(errMsg);
-            }
+            InitTables();
         }
     }
 
@@ -28,20 +20,42 @@ namespace VianaEdge::Infrastructure {
         }
     }
 
-    // SaveConfig: The "Write" Operation
-    // Note: We use the full namespace for DeviceConfig just to be safe
+    // Initialize the Database Schema (Updated for Role 2)
+    void SqliteStore::InitTables() {
+        // We added new columns: mqtt_broker, mqtt_password, mqtt_port
+        const char* sql = 
+            "CREATE TABLE IF NOT EXISTS config ("
+            "id INTEGER PRIMARY KEY, "
+            "device_id TEXT, "
+            "registered INTEGER, "
+            "mqtt_broker TEXT, "
+            "mqtt_password TEXT, "
+            "mqtt_port INTEGER"
+            ");";
+
+        char* errMsg = 0;
+        int rc = sqlite3_exec(db, sql, 0, 0, &errMsg);
+        if (rc != SQLITE_OK) {
+            std::cerr << "[DB Error] InitTables failed: " << errMsg << std::endl;
+            sqlite3_free(errMsg);
+        }
+    }
+
+    // SaveConfig: Save ALL details including Cloud Keys
     void SqliteStore::SaveConfig(const VianaEdge::Domain::DeviceConfig& config) {
-        // SAFETY LOCK: Wait if someone else is using the DB
         std::lock_guard<std::mutex> lock(dbMutex);
 
-        const char* sql = "INSERT OR REPLACE INTO config (id, device_id, registered) VALUES (1, ?, ?);";
+        const char* sql = "INSERT OR REPLACE INTO config (id, device_id, registered, mqtt_broker, mqtt_password, mqtt_port) VALUES (1, ?, ?, ?, ?, ?);";
         sqlite3_stmt* stmt;
 
         if (sqlite3_prepare_v2(db, sql, -1, &stmt, 0) == SQLITE_OK) {
+            // Bind values (1-based index)
             sqlite3_bind_text(stmt, 1, config.deviceId.c_str(), -1, SQLITE_STATIC);
-            // Assuming your struct uses 'isRegistered' boolean
-            sqlite3_bind_int(stmt, 2, config.isRegistered ? 1 : 0);
-            
+            sqlite3_bind_int (stmt, 2, config.isRegistered ? 1 : 0);
+            sqlite3_bind_text(stmt, 3, config.mqttBrokerUrl.c_str(), -1, SQLITE_STATIC);
+            sqlite3_bind_text(stmt, 4, config.mqttPassword.c_str(), -1, SQLITE_STATIC);
+            sqlite3_bind_int (stmt, 5, config.mqttPort);
+
             if (sqlite3_step(stmt) != SQLITE_DONE) {
                 std::cerr << "[DB Error] Failed to save: " << sqlite3_errmsg(db) << std::endl;
             } else {
@@ -51,20 +65,38 @@ namespace VianaEdge::Infrastructure {
         sqlite3_finalize(stmt);
     }
 
-    // LoadConfig: The "Read" Operation
+    // LoadConfig: Read ALL details back into memory
     VianaEdge::Domain::DeviceConfig SqliteStore::LoadConfig() {
-        // SAFETY LOCK
         std::lock_guard<std::mutex> lock(dbMutex);
 
-        VianaEdge::Domain::DeviceConfig config = {"UNKNOWN", false}; 
-        const char* sql = "SELECT device_id, registered FROM config WHERE id = 1;";
+        VianaEdge::Domain::DeviceConfig config;
+        // Set defaults to avoid crashes if DB is empty
+        config.deviceId = "UNKNOWN";
+        config.isRegistered = false;
+        config.mqttPort = 1883;
+
+        const char* sql = "SELECT device_id, registered, mqtt_broker, mqtt_password, mqtt_port FROM config WHERE id = 1;";
         sqlite3_stmt* stmt;
 
         if (sqlite3_prepare_v2(db, sql, -1, &stmt, 0) == SQLITE_OK) {
             if (sqlite3_step(stmt) == SQLITE_ROW) {
-                const unsigned char* text = sqlite3_column_text(stmt, 0);
-                if (text) config.deviceId = reinterpret_cast<const char*>(text);
+                // Column 0: Device ID
+                const unsigned char* txtId = sqlite3_column_text(stmt, 0);
+                if (txtId) config.deviceId = reinterpret_cast<const char*>(txtId);
+
+                // Column 1: Registered
                 config.isRegistered = sqlite3_column_int(stmt, 1) > 0;
+
+                // Column 2: Broker URL
+                const unsigned char* txtBroker = sqlite3_column_text(stmt, 2);
+                if (txtBroker) config.mqttBrokerUrl = reinterpret_cast<const char*>(txtBroker);
+
+                // Column 3: Password
+                const unsigned char* txtPass = sqlite3_column_text(stmt, 3);
+                if (txtPass) config.mqttPassword = reinterpret_cast<const char*>(txtPass);
+
+                // Column 4: Port
+                config.mqttPort = sqlite3_column_int(stmt, 4);
             }
         }
         sqlite3_finalize(stmt);

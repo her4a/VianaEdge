@@ -14,15 +14,14 @@
 // };
 
 #pragma once
-#include "DeviceConfig.h" // Must include the struct definition
+#include "DeviceConfig.h"
 
 namespace VianaEdge::Domain {
     class IDeviceStore {
     public:
         virtual ~IDeviceStore() = default;
 
-        // The "Law": You must implement these exactly as written here.
-        // We use 'const DeviceConfig&' for efficiency (avoids copying).
+        // The Contract: You must implement these exactly like this
         virtual void SaveConfig(const DeviceConfig& config) = 0;
         virtual DeviceConfig LoadConfig() = 0;
     };
