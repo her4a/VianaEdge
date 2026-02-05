@@ -12,7 +12,7 @@ namespace VianaEdge::Infrastructure {
         virtual ~PahoMqttClient() = default;
 
         bool Connect(const std::string& password);
-        void Publish(const std::string& topic, const std::string& payload);
+        bool Publish(const std::string& topic, const std::string& payload);
         
         // NEW: Subscribe to a topic
         void Subscribe(const std::string& topic);

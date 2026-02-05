@@ -39,15 +39,17 @@ namespace VianaEdge::Infrastructure {
     // --------------------------------------------------------
     // PUBLISH (Talking)
     // --------------------------------------------------------
-    void PahoMqttClient::Publish(const std::string& topic, const std::string& payload) {
+    bool PahoMqttClient::Publish(const std::string& topic, const std::string& payload) {
         try {
             auto msg = mqtt::make_message(topic, payload);
             msg->set_qos(1);
             client.publish(msg)->wait();
-            std::cout << "[MQTT] Sent Heartbeat" << std::endl; // Shortened log
+            std::cout << "[MQTT] Sent Heartbeat" << std::endl;
+            return true; // <--- SUCCESS
         }
         catch (const mqtt::exception& exc) {
             std::cerr << "[MQTT] ERROR: Publish failed - " << exc.what() << std::endl;
+            return false; // <--- FAILURE (Tell main.cpp to save it!)
         }
     }
 
