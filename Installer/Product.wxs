@@ -1,0 +1,72 @@
+<?xml version="1.0" encoding="UTF-8"?>
+<Wix xmlns="http://schemas.microsoft.com/wix/2006/wi">
+  
+  <Product Id="*" Name="Viana Edge Agent" Language="1033" Version="1.0.0.0" Manufacturer="Viana" UpgradeCode="4b47e061-83fc-4295-8aa2-6200662845d1">
+    
+    <Package InstallerVersion="200" Compressed="yes" InstallScope="perMachine" Platform="x64" />
+    
+    <MajorUpgrade DowngradeErrorMessage="A newer version of [ProductName] is already installed." />
+    <MediaTemplate EmbedCab="yes" />
+
+    <Directory Id="TARGETDIR" Name="SourceDir">
+      <Directory Id="ProgramFiles64Folder">
+        <Directory Id="INSTALLFOLDER" Name="VianaEdge" />
+      </Directory>
+    </Directory>
+
+    <Feature Id="ProductFeature" Title="VianaEdge" Level="1">
+      <ComponentGroupRef Id="ProductComponents" />
+    </Feature>
+  </Product>
+
+  <Fragment>
+    <ComponentGroup Id="ProductComponents" Directory="INSTALLFOLDER">
+      
+      <Component Id="VianaGuard.exe" Guid="*" Win64="yes">
+        <File Source="out\build\x64-debug\VianaGuard.exe" KeyPath="yes" />
+
+        <RegistryValue 
+            Root="HKLM" 
+            Key="Software\Microsoft\Windows\CurrentVersion\Run" 
+            Name="VianaGuard" 
+            Type="string" 
+            Value="[INSTALLFOLDER]VianaGuard.exe" 
+            KeyPath="no" 
+            Action="write" />
+      </Component>
+
+      <Component Id="VianaAgent.exe" Guid="*" Win64="yes">
+        <File Source="out\build\x64-debug\VianaAgent.exe" KeyPath="yes" />
+      </Component>
+
+      <Component Id="sqlite3.dll" Guid="*" Win64="yes">
+        <File Source="out\build\x64-debug\sqlite3.dll" KeyPath="yes" />
+      </Component>
+
+      <Component Id="libcurl_d.dll" Guid="*" Win64="yes">
+         <File Source="out\build\x64-debug\libcurl-d.dll" KeyPath="yes" />
+      </Component>
+      
+      <Component Id="zlibd1.dll" Guid="*" Win64="yes">
+         <File Source="out\build\x64-debug\zlibd1.dll" KeyPath="yes" />
+      </Component>
+
+      <Component Id="paho_mqttpp3.dll" Guid="*" Win64="yes">
+         <File Source="out\build\x64-debug\paho-mqttpp3.dll" KeyPath="yes" />
+      </Component>
+      
+      <Component Id="paho_mqtt3a.dll" Guid="*" Win64="yes">
+         <File Source="out\build\x64-debug\paho-mqtt3a.dll" KeyPath="yes" />
+      </Component>
+
+      <Component Id="libcrypto.dll" Guid="*" Win64="yes">
+         <File Source="out\build\x64-debug\libcrypto-3-x64.dll" KeyPath="yes" />
+      </Component>
+      
+      <Component Id="libssl.dll" Guid="*" Win64="yes">
+         <File Source="out\build\x64-debug\libssl-3-x64.dll" KeyPath="yes" />
+      </Component>
+
+    </ComponentGroup>
+  </Fragment>
+</Wix>

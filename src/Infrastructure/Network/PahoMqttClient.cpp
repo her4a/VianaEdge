@@ -15,6 +15,11 @@ namespace VianaEdge::Infrastructure {
 
         connOpts.set_keep_alive_interval(20);
         connOpts.set_clean_session(true);
+        // 1. Keep Session: Remember what we missed while offline
+        connOpts.set_clean_session(false);
+        
+        // 2. THE FIX: Auto Reconnect (Min 1 sec, Max 60 sec)
+        connOpts.set_automatic_reconnect(1, 60);
     }
 
     // --------------------------------------------------------
@@ -38,19 +43,31 @@ namespace VianaEdge::Infrastructure {
     }
 
     // --------------------------------------------------------
-    // PUBLISH (Talking)
+    // PUBLISH (Talking) - UPDATED WITH TIMEOUT
     // --------------------------------------------------------
     bool PahoMqttClient::Publish(const std::string& topic, const std::string& payload) {
         try {
             auto msg = mqtt::make_message(topic, payload);
             msg->set_qos(1);
-            client.publish(msg)->wait();
-            std::cout << "[MQTT] Sent Heartbeat" << std::endl;
-            return true; // <--- SUCCESS
+            
+            // START THE SEND
+            auto token = client.publish(msg);
+            
+            // WAIT MAX 3 SECONDS
+            // If internet is good, this finishes instantly.
+            // If internet is bad, we wait 3s, then Fail -> Save to Disk.
+            if (token->wait_for(std::chrono::seconds(3))) {
+                std::cout << "[MQTT] Sent Heartbeat" << std::endl;
+                return true; // Success
+            }
+            else {
+                std::cerr << "[MQTT] WARN: Publish timed out (3s). Assuming Offline." << std::endl;
+                return false; // Fail -> Trigger Disk Save
+            }
         }
         catch (const mqtt::exception& exc) {
             std::cerr << "[MQTT] ERROR: Publish failed - " << exc.what() << std::endl;
-            return false; // <--- FAILURE (Tell main.cpp to save it!)
+            return false;
         }
     }
 

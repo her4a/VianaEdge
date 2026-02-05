@@ -1,4 +1,4 @@
-    #include "OtaUpdater.h"
+#include "OtaUpdater.h"
 #include <iostream>
 #include <fstream>
 #include <filesystem>
@@ -7,42 +7,47 @@
 namespace VianaEdge::Infrastructure {
 
     bool OtaUpdater::PerformUpdate(const std::string& downloadUrl) {
-        std::cout << "[OTA] Starting Update Sequence..." << std::endl;
+        std::cout << "[OTA] Starting Robust Update Sequence..." << std::endl;
 
-        // 1. Define Paths
-        // We assume the current running file is "VianaAgent.exe"
         std::string currentExe = "VianaAgent.exe"; 
         std::string tempExe = "VianaAgent_new.exe";
         std::string scriptName = "update.bat";
 
-        // 2. Download the new version
-        std::cout << "[OTA] Downloading from: " << downloadUrl << std::endl;
+        // 1. Download using BITS (The Upgrade)
+        std::cout << "[OTA] Requesting BITS Download from: " << downloadUrl << std::endl;
         if (!DownloadFile(downloadUrl, tempExe)) {
-            std::cerr << "[OTA] FAIL: Download failed." << std::endl;
+            std::cerr << "[OTA] FAIL: BITS Download failed or timed out." << std::endl;
             return false;
         }
 
-        // 3. Create the Swap Script
-        std::cout << "[OTA] Generating swap script..." << std::endl;
+        // 2. Create the Swap Script
+        std::cout << "[OTA] Download Complete. Generating swap script..." << std::endl;
         if (!CreateSwapScript(scriptName, tempExe, currentExe)) {
             std::cerr << "[OTA] FAIL: Could not create script." << std::endl;
             return false;
         }
 
-        // 4. Launch the Script
+        // 3. Launch the Script
         std::cout << "[OTA] Launching script. GOODBYE!" << std::endl;
         
-        // Execute the batch file in a hidden window or background
+        // Execute the batch file hidden
         std::string command = "start /min " + scriptName;
         std::system(command.c_str());
 
-        return true; // Return true so Main() knows to exit immediately
+        return true; 
     }
 
     bool OtaUpdater::DownloadFile(const std::string& url, const std::string& destPath) {
-        // We use PowerShell's Invoke-WebRequest for simplicity
-        std::string cmd = "powershell -Command \"Invoke-WebRequest -Uri '" + url + "' -OutFile '" + destPath + "'\"";
+        // UPGRADE: Use Start-BitsTransfer instead of Invoke-WebRequest
+        // -Source: Where to get it
+        // -Destination: Where to put it
+        // -RetryInterval 60: If internet dies, retry every 60 seconds
+        // -RetryTimeout 3600: Keep trying for 1 hour before giving up
+        // -Priority Foreground: We want it now (change to Background for silent updates)
         
+        std::string cmd = "powershell -Command \"Start-BitsTransfer -Source '" + url + "' -Destination '" + destPath + "' -Priority Foreground -RetryInterval 60 -RetryTimeout 3600\"";
+        
+        // This will show a nice progress bar in the terminal automatically!
         int result = std::system(cmd.c_str());
         return (result == 0);
     }
@@ -56,17 +61,15 @@ namespace VianaEdge::Infrastructure {
         script << ":WAIT_LOOP\n";
         script << "timeout /t 1 /nobreak > nul\n";
         
-        // Try to overwrite the old file with the new one
-        // If the Agent is still running, this will fail (which is what we want to check)
+        // Try to move. If "Access Denied", agent is still open.
         script << "move /y \"" << newExePath << "\" \"" << currentExePath << "\" > nul 2>&1\n";
         
-        // Check if the move worked
         script << "if %errorlevel% neq 0 goto WAIT_LOOP\n";
 
         script << "echo [UPDATER] Update Applied. Restarting...\n";
         script << "start \"\" \"" << currentExePath << "\"\n";
         
-        // Self-delete the script
+        // Clean up
         script << "(goto) 2>nul & del \"%~f0\"\n"; 
 
         script.close();
