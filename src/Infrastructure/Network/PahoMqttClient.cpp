@@ -1,4 +1,5 @@
 #include "PahoMqttClient.h"
+#include "../System/OtaUpdater.h"
 #include <iostream>
 #include <nlohmann/json.hpp> // <--- NEW: Add this
 
@@ -68,9 +69,6 @@ namespace VianaEdge::Infrastructure {
     }
 
     // --------------------------------------------------------
-    // EVENT: MESSAGE ARRIVED -- NEW!
-    // --------------------------------------------------------
-    // --------------------------------------------------------
     // EVENT: MESSAGE ARRIVED (The Brain)
     // --------------------------------------------------------
     void PahoMqttClient::message_arrived(mqtt::const_message_ptr msg) {
@@ -81,25 +79,38 @@ namespace VianaEdge::Infrastructure {
         std::cout << "[PAYLOAD] " << payload << std::endl;
 
         try {
-            // 1. Parse the JSON
             auto j = json::parse(payload);
 
-            // 2. Check for "command"
             if (j.contains("command")) {
                 std::string cmd = j["command"];
 
+                // --- COMMAND: REBOOT ---
                 if (cmd == "reboot") {
                     std::cout << "[ACTION] REBOOT COMMAND DETECTED!" << std::endl;
-                    
-                    // 3. Send Acknowledgment (So the cloud knows we heard it)
-                    //Publish("viana/events", "{\"event\": \"rebooting\", \"status\": \"success\"}");
-
-                    std::cout << "[SYSTEM] INITIATING REBOOT SEQUENCE (60s timer)..." << std::endl;
-                    
-                    // 4. EXECUTE WINDOWS COMMAND
-                    // "/r" = reboot, "/t 60" = 60 seconds delay, "/c" = comment
-                    std::system("shutdown /r /t 60 /c \"Viana Agent Remote Reboot Test\"");
+                    std::cout << "[SYSTEM] INITIATING REBOOT SEQUENCE..." << std::endl;
+                    // Note: We removed the Publish to avoid deadlock here in Role 5
+                    std::system("shutdown /r /t 60 /c \"Viana Agent Remote Reboot\"");
                 }
+                
+                // --- COMMAND: UPDATE (ROLE 7 NEW) ---
+                else if (cmd == "update") {
+                    std::cout << "[ACTION] OTA UPDATE COMMAND DETECTED!" << std::endl;
+                    
+                    // We need a URL to download from
+                    if (j.contains("url")) {
+                        std::string url = j["url"];
+                        
+                        // Trigger the Updater
+                        // If this returns true, the script is running and we must die.
+                        if (OtaUpdater::PerformUpdate(url)) {
+                            std::cout << "[SYSTEM] Update script launched. Exiting process..." << std::endl;
+                            std::exit(0); // <--- TERMINATE AGENT SO FILE CAN BE SWAPPED
+                        }
+                    } else {
+                        std::cerr << "[ERROR] Update command missing 'url' parameter." << std::endl;
+                    }
+                }
+
                 else {
                     std::cout << "[WARNING] Unknown command: " << cmd << std::endl;
                 }

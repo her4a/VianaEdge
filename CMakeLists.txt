@@ -82,8 +82,11 @@ add_executable(VianaAgent
     src/Infrastructure/Network/PahoMqttClient.h
     src/Infrastructure/Windows/WmiHardwareId.cpp
     src/Infrastructure/Windows/WmiHardwareId.h
+    src/Infrastructure/System/OtaUpdater.cpp
+    src/Infrastructure/System/OtaUpdater.h
     # Note: Adding headers here helps them show up in IDE project trees
 )
+
 
 # Best Practice: Include from 'src' root to avoid naming collisions
 target_include_directories(VianaAgent PRIVATE src)
