@@ -1,4 +1,6 @@
+#include <filesystem>
 #include "RescueClient.h"
+#include "../Infrastructure/Config.h" 
 #include <iostream>
 #include <curl/curl.h>
 #include <thread>
@@ -16,17 +18,17 @@ void RescueClient::CheckForRescueCommands(const std::string& deviceId) {
 
     curl = curl_easy_init();
     if (curl) {
-        // 1. Build the URL (e.g., https://api.viana.com/rescue/NUC-123)
-        std::string url = "http://mock-cloud-api.com/rescue/" + deviceId;
+        
+        std::string url = VianaEdge::Config::RESCUE_API_URL + deviceId;
 
         curl_easy_setopt(curl, CURLOPT_URL, url.c_str());
         curl_easy_setopt(curl, CURLOPT_WRITEFUNCTION, WriteCallback);
         curl_easy_setopt(curl, CURLOPT_WRITEDATA, &readBuffer);
 
-        // 2. Perform the Request
+        // Perform the Request
         res = curl_easy_perform(curl);
 
-        // 3. Check Response
+        // Check Response
         if (res == CURLE_OK) {
             if (readBuffer == "COMMAND_ROLLBACK") {
                 std::cout << "[GUARD] Emergency Rollback Command Received!" << std::endl;
@@ -41,13 +43,35 @@ void RescueClient::CheckForRescueCommands(const std::string& deviceId) {
     }
 }
 
+namespace fs = std::filesystem;
+
 void RescueClient::PerformRollback() {
-    // In a real app, this would swap "VianaAgent.exe" with "VianaAgent.old"
     std::cout << "[GUARD] Rolling back binary..." << std::endl;
-    // system("copy VianaAgent.old VianaAgent.exe /Y"); 
-}
+
+   
+    try {
+        
+        fs::path backupPath = "VianaAgent.old";
+        fs::path currentPath = "VianaAgent.exe";
+
+        if (fs::exists(backupPath)) {
+            // Overwrite current exe with backup
+            fs::copy_file(backupPath, currentPath, fs::copy_options::overwrite_existing);
+            std::cout << "[GUARD] Rollback successful." << std::endl;
+        } else {
+            std::cerr << "[GUARD] Error: Backup file not found!" << std::endl;
+        }
+    }
+    catch (fs::filesystem_error& e) {
+        std::cerr << "[GUARD] Rollback failed: " << e.what() << std::endl;
+    }
+} 
 
 void RescueClient::ForceRestartAgent() {
     std::cout << "[GUARD] Restarting Agent Service..." << std::endl;
+    
+    // 3. SENIOR DEVELOPER NOTE:
+    // "system()" is used here for the demo simplicity. 
+    // TODO: In Production, replace with Windows Service API (ControlService) to avoid security risks.
     system("sc stop VianaAgent && sc start VianaAgent");
 }

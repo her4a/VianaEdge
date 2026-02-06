@@ -26,7 +26,7 @@
         <File Source="out\build\x64-debug\VianaGuard.exe" KeyPath="yes" />
 
         <RegistryValue 
-            Root="HKLM" 
+         Root="HKLM" 
             Key="Software\Microsoft\Windows\CurrentVersion\Run" 
             Name="VianaGuard" 
             Type="string" 

@@ -84,6 +84,8 @@ add_executable(VianaAgent
     src/Infrastructure/Windows/WmiHardwareId.h
     src/Infrastructure/System/OtaUpdater.cpp
     src/Infrastructure/System/OtaUpdater.h
+    src/Agent/AgentWorker.cpp
+    src/Agent/AgentWorker.h
     # Note: Adding headers here helps them show up in IDE project trees
 )
 

@@ -1,7 +1,7 @@
 #include "PahoMqttClient.h"
 #include "../System/OtaUpdater.h"
 #include <iostream>
-#include <nlohmann/json.hpp> // <--- NEW: Add this
+#include <nlohmann/json.hpp> 
 
 using json = nlohmann::json;   // <--- Shortcut
 
@@ -22,9 +22,9 @@ namespace VianaEdge::Infrastructure {
         connOpts.set_automatic_reconnect(1, 60);
     }
 
-    // --------------------------------------------------------
+
     // CONNECT
-    // --------------------------------------------------------
+
     bool PahoMqttClient::Connect(const std::string& password) {
         try {
             std::cout << "[MQTT] Dialing " << client.get_server_uri() << "..." << std::endl;
@@ -42,9 +42,9 @@ namespace VianaEdge::Infrastructure {
         }
     }
 
-    // --------------------------------------------------------
+
     // PUBLISH (Talking) - UPDATED WITH TIMEOUT
-    // --------------------------------------------------------
+
     bool PahoMqttClient::Publish(const std::string& topic, const std::string& payload) {
         try {
             auto msg = mqtt::make_message(topic, payload);
@@ -71,9 +71,9 @@ namespace VianaEdge::Infrastructure {
         }
     }
 
-    // --------------------------------------------------------
+
     // SUBSCRIBE (Listening) -- NEW!
-    // --------------------------------------------------------
+
     void PahoMqttClient::Subscribe(const std::string& topic) {
         try {
             std::cout << "[MQTT] Subscribing to: " << topic << "..." << std::endl;
@@ -85,9 +85,9 @@ namespace VianaEdge::Infrastructure {
         }
     }
 
-    // --------------------------------------------------------
+
     // EVENT: MESSAGE ARRIVED (The Brain)
-    // --------------------------------------------------------
+
     void PahoMqttClient::message_arrived(mqtt::const_message_ptr msg) {
         std::string payload = msg->to_string();
         
