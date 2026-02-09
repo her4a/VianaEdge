@@ -1,5 +1,6 @@
 <?xml version="1.0" encoding="UTF-8"?>
-<Wix xmlns="http://schemas.microsoft.com/wix/2006/wi">
+<Wix xmlns="http://schemas.microsoft.com/wix/2006/wi"
+  xmlns:util="http://schemas.microsoft.com/wix/UtilExtension">
   
   <Product Id="*" Name="Viana Edge Agent" Language="1033" Version="1.0.0.0" Manufacturer="Viana" UpgradeCode="4b47e061-83fc-4295-8aa2-6200662845d1">
     
@@ -35,6 +36,14 @@
            Account="LocalSystem"
            ErrorControl="normal"
            Vital="yes" />
+
+        <util:ServiceConfig
+          ServiceName="VianaGuard"
+          FirstFailureActionType="restart"
+          SecondFailureActionType="restart"
+          ThirdFailureActionType="restart"
+          RestartServiceDelayInSeconds="10"
+          ResetPeriodInDays="1" />
 
         <ServiceControl
            Id="StartService"

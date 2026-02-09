@@ -44,8 +44,9 @@ void AgentWorker::Initialize() {
     } 
     else {
         // CASE C: Normal Start (Matches)
+        deviceId = storedId;   
         std::cout << "[INIT] Identity Verified: " << deviceId << std::endl;
-        deviceId = storedId;
+        
     }
 
     // 4. Init Logger

@@ -53,7 +53,7 @@ void StartAgent() {
     if (CreateProcessW(
             agentPath.c_str(), 
             NULL, NULL, NULL, FALSE, 
-            CREATE_NO_WINDOW, 
+            CREATE_NO_WINDOW | CREATE_NEW_PROCESS_GROUP,
             NULL, 
             guardPath.parent_path().c_str(), 
             &si, &pi)
