@@ -44,4 +44,4 @@ namespace VianaEdge::Domain {
         int mqttPort = 1883;
     };
 
-} // End Namespace
+} 

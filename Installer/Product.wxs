@@ -23,48 +23,54 @@
     <ComponentGroup Id="ProductComponents" Directory="INSTALLFOLDER">
       
       <Component Id="VianaGuard.exe" Guid="*" Win64="yes">
-        <File Source="out\build\x64-debug\VianaGuard.exe" KeyPath="yes" />
+        <File Source="out\build\x64-release\VianaGuard.exe" KeyPath="yes" />
+        
+        <ServiceInstall
+           Id="ServiceInstaller"
+           Type="ownProcess"
+           Name="VianaGuard"
+           DisplayName="Viana Edge Guard"
+           Description="Watchdog service that monitors the Viana Agent."
+           Start="auto"
+           Account="LocalSystem"
+           ErrorControl="normal"
+           Vital="yes" />
 
-        <RegistryValue 
-         Root="HKLM" 
-            Key="Software\Microsoft\Windows\CurrentVersion\Run" 
-            Name="VianaGuard" 
-            Type="string" 
-            Value="[INSTALLFOLDER]VianaGuard.exe" 
-            KeyPath="no" 
-            Action="write" />
+        <ServiceControl
+           Id="StartService"
+           Start="install"
+           Stop="both"
+           Remove="uninstall"
+           Name="VianaGuard"
+           Wait="yes" />
       </Component>
 
       <Component Id="VianaAgent.exe" Guid="*" Win64="yes">
-        <File Source="out\build\x64-debug\VianaAgent.exe" KeyPath="yes" />
+        <File Source="out\build\x64-release\VianaAgent.exe" KeyPath="yes" />
       </Component>
 
       <Component Id="sqlite3.dll" Guid="*" Win64="yes">
-        <File Source="out\build\x64-debug\sqlite3.dll" KeyPath="yes" />
-      </Component>
-
-      <Component Id="libcurl_d.dll" Guid="*" Win64="yes">
-         <File Source="out\build\x64-debug\libcurl-d.dll" KeyPath="yes" />
-      </Component>
-      
-      <Component Id="zlibd1.dll" Guid="*" Win64="yes">
-         <File Source="out\build\x64-debug\zlibd1.dll" KeyPath="yes" />
+        <File Source="out\build\x64-release\sqlite3.dll" KeyPath="yes" />
       </Component>
 
       <Component Id="paho_mqttpp3.dll" Guid="*" Win64="yes">
-         <File Source="out\build\x64-debug\paho-mqttpp3.dll" KeyPath="yes" />
+         <File Source="out\build\x64-release\paho-mqttpp3.dll" KeyPath="yes" />
       </Component>
       
       <Component Id="paho_mqtt3a.dll" Guid="*" Win64="yes">
-         <File Source="out\build\x64-debug\paho-mqtt3a.dll" KeyPath="yes" />
+         <File Source="out\build\x64-release\paho-mqtt3a.dll" KeyPath="yes" />
+      </Component>
+
+      <Component Id="paho_mqtt3as.dll" Guid="*" Win64="yes">
+         <File Source="out\build\x64-release\paho-mqtt3as.dll" KeyPath="yes" />
       </Component>
 
       <Component Id="libcrypto.dll" Guid="*" Win64="yes">
-         <File Source="out\build\x64-debug\libcrypto-3-x64.dll" KeyPath="yes" />
+         <File Source="out\build\x64-release\libcrypto-3-x64.dll" KeyPath="yes" />
       </Component>
       
       <Component Id="libssl.dll" Guid="*" Win64="yes">
-         <File Source="out\build\x64-debug\libssl-3-x64.dll" KeyPath="yes" />
+         <File Source="out\build\x64-release\libssl-3-x64.dll" KeyPath="yes" />
       </Component>
 
     </ComponentGroup>

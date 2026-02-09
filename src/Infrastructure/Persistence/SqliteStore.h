@@ -32,7 +32,8 @@ namespace VianaEdge::Infrastructure {
         std::vector<OfflineMessage> GetOfflineMessages();
         
         // Delete a message after it is successfully sent
-        bool DeleteOfflineMessage(int id);
+
+        void DeleteMessage(int id);
 
     private:
         std::string dbPath;

@@ -1,12 +1,12 @@
-#include "OtaUpdater.h"
+#include "MsiInstaller.h"
 #include <iostream>
 #include <fstream>
 #include <filesystem>
 #include <cstdlib>
-
+//i keep comments cuz imma b real i cant read dem codes yet
 namespace VianaEdge::Infrastructure {
 
-    bool OtaUpdater::PerformUpdate(const std::string& downloadUrl) {
+    bool MsiInstaller::PerformUpdate(const std::string& downloadUrl) {
         std::cout << "[OTA] Starting Robust Update Sequence..." << std::endl;
 
         std::string currentExe = "VianaAgent.exe"; 
@@ -37,7 +37,7 @@ namespace VianaEdge::Infrastructure {
         return true; 
     }
 
-    bool OtaUpdater::DownloadFile(const std::string& url, const std::string& destPath) {
+    bool MsiInstaller::DownloadFile(const std::string& url, const std::string& destPath) {
         // UPGRADE: Use Start-BitsTransfer instead of Invoke-WebRequest
         // -Source: Where to get it
         // -Destination: Where to put it
@@ -52,7 +52,7 @@ namespace VianaEdge::Infrastructure {
         return (result == 0);
     }
 
-    bool OtaUpdater::CreateSwapScript(const std::string& scriptPath, const std::string& newExePath, const std::string& currentExePath) {
+    bool MsiInstaller::CreateSwapScript(const std::string& scriptPath, const std::string& newExePath, const std::string& currentExePath) {
         std::ofstream script(scriptPath);
         if (!script.is_open()) return false;
 
@@ -61,7 +61,8 @@ namespace VianaEdge::Infrastructure {
         script << ":WAIT_LOOP\n";
         script << "timeout /t 1 /nobreak > nul\n";
         
-        // Try to move. If "Access Denied", agent is still open.
+        script << "move /y \"" << currentExePath << "\" \"" << currentExePath << ".bak\" > nul 2>&1\n";
+
         script << "move /y \"" << newExePath << "\" \"" << currentExePath << "\" > nul 2>&1\n";
         
         script << "if %errorlevel% neq 0 goto WAIT_LOOP\n";

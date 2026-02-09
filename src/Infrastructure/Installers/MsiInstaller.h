@@ -3,7 +3,7 @@
 
 namespace VianaEdge::Infrastructure {
 
-    class OtaUpdater {
+    class MsiInstaller {
     public:
         // Main function to trigger the update process
         // Returns true if the update started successfully (Agent will then exit)

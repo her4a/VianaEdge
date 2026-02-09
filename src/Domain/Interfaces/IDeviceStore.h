@@ -14,14 +14,14 @@
 // };
 
 #pragma once
-#include "DeviceConfig.h"
+#include "Domain/Entities/DeviceConfig.h"
 
 namespace VianaEdge::Domain {
     class IDeviceStore {
     public:
         virtual ~IDeviceStore() = default;
 
-        // The Contract: You must implement these exactly like this
+        
         virtual void SaveConfig(const DeviceConfig& config) = 0;
         virtual DeviceConfig LoadConfig() = 0;
     };

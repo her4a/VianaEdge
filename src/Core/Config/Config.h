@@ -7,7 +7,8 @@ namespace VianaEdge {
         const std::string MQTT_BROKER   = "tcp://broker.emqx.io:1883";
         const std::string MQTT_CLIENT_ID = "VianaEdgeAgent";
         
-        // API Settings
+        const std::string MQTT_PASSWORD = "password123";
+        
         const std::string RESCUE_API_URL = "http://mock-cloud-api.com/rescue/";
         
         // File Paths

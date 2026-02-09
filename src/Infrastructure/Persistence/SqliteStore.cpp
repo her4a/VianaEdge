@@ -1,7 +1,10 @@
 #include "SqliteStore.h"
 #include <iostream>
+#include <filesystem>
+#include <shlobj.h>
 
 namespace VianaEdge::Infrastructure {
+    namespace fs = std::filesystem;
 
     SqliteStore::SqliteStore(const std::string& path) : dbPath(path), db(nullptr) {}
 
@@ -11,30 +14,49 @@ namespace VianaEdge::Infrastructure {
         }
     }
 
-    // --------------------------------------------------------
+    
     // INITIALIZE (Create Tables)
-    // --------------------------------------------------------
+
     bool SqliteStore::Initialize() {
-        if (sqlite3_open(dbPath.c_str(), &db) != SQLITE_OK) {
+        char path[MAX_PATH];
+        if (SUCCEEDED(SHGetFolderPathA(NULL, CSIDL_COMMON_APPDATA, NULL, 0, path))) {
+
+            std::string dataDir = std::string(path) + "\\VianaEdge";
+
+        try {
+            if (!fs::exists(dataDir)) {
+                fs::create_directory(dataDir);
+            }
+            this->dbPath = dataDir + "viana_edge.db";
+            std::cout << "[DB] Database path set to: " << this->dbPath << std::endl;
+        }
+        catch (...) {
+            std::cerr << "[DB] Failed to create data directory! Falling back to local." << std::endl;
+        }
+    }
+    else {
+        std::cout << "[DB] Could not find ProgramData. Using local directory for DB." << std::endl;
+    }
+
+    if (sqlite3_open(dbPath.c_str(), &db) != SQLITE_OK) {
             std::cerr << "[DB] ERROR: Can't open database: " << sqlite3_errmsg(db) << std::endl;
             return false;
         }
 
-        // 1. Config Table (Existing)
+        char* errMsg = nullptr;
         const char* sqlConfig = 
             "CREATE TABLE IF NOT EXISTS device_config ("
             "id INTEGER PRIMARY KEY, "
             "device_id TEXT, "
             "mqtt_password TEXT);";
 
-        char* errMsg = nullptr;
+       
         if (sqlite3_exec(db, sqlConfig, 0, 0, &errMsg) != SQLITE_OK) {
             std::cerr << "[DB] ERROR: Config Table create error: " << errMsg << std::endl;
             sqlite3_free(errMsg);
             return false;
         }
 
-        // 2. Offline Queue Table (NEW FOR ROLE 6)
         const char* sqlQueue = 
             "CREATE TABLE IF NOT EXISTS offline_queue ("
             "id INTEGER PRIMARY KEY AUTOINCREMENT, "
@@ -51,9 +73,7 @@ namespace VianaEdge::Infrastructure {
         return true;
     }
 
-    // --------------------------------------------------------
-    // CONFIG METHODS (Role 2 - Keep these as they were)
-    // --------------------------------------------------------
+    
     bool SqliteStore::SaveConfig(const std::string& deviceId, const std::string& mqttPassword) {
         std::string sql = "INSERT OR REPLACE INTO device_config (id, device_id, mqtt_password) VALUES (1, '" + deviceId + "', '" + mqttPassword + "');";
         char* errMsg = nullptr;
@@ -85,9 +105,7 @@ namespace VianaEdge::Infrastructure {
         return false;
     }
 
-    // --------------------------------------------------------
-    // ROLE 6: OFFLINE QUEUE METHODS (NEW!)
-    // --------------------------------------------------------
+    
     
     // SAVE: Put data into the bucket
     bool SqliteStore::SaveOfflineMessage(const std::string& topic, const std::string& payload) {
@@ -126,15 +144,15 @@ namespace VianaEdge::Infrastructure {
     }
 
     // DELETE: Remove data from the bucket (after sending)
-    bool SqliteStore::DeleteOfflineMessage(int id) {
+    void SqliteStore::DeleteMessage(int id) {
         std::string sql = "DELETE FROM offline_queue WHERE id = " + std::to_string(id) + ";";
         char* errMsg = nullptr;
         if (sqlite3_exec(db, sql.c_str(), 0, 0, &errMsg) != SQLITE_OK) {
             std::cerr << "[DB] Delete Queue Error: " << errMsg << std::endl;
             sqlite3_free(errMsg);
-            return false;
+            
         }
-        return true;
+        
     }
 
 }
