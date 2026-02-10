@@ -6,10 +6,11 @@ set(CMAKE_CXX_STANDARD 17)
 set(CMAKE_CXX_STANDARD_REQUIRED ON)
 
 # --------------------------------------------------------
-# 2. Dependencies (Keep your working manual fixes!)
+# 2. Dependencies
 # --------------------------------------------------------
 
 find_package(nlohmann_json CONFIG REQUIRED)
+find_package(CURL CONFIG REQUIRED)
 
 # --- PAHO MQTT MANUAL FIX ---
 find_path(PAHO_CPP_INCLUDE_DIR mqtt/async_client.h 
@@ -28,15 +29,12 @@ find_library(PAHO_C_LIB
 )
 
 if(PAHO_CPP_LIB AND PAHO_CPP_INCLUDE_DIR AND PAHO_C_LIB)
-    message(STATUS "Found Paho C++: ${PAHO_CPP_LIB}")
     add_library(paho-mqttpp3::paho-mqttpp3 UNKNOWN IMPORTED)
     set_target_properties(paho-mqttpp3::paho-mqttpp3 PROPERTIES
         IMPORTED_LOCATION "${PAHO_CPP_LIB}"
         INTERFACE_INCLUDE_DIRECTORIES "${PAHO_CPP_INCLUDE_DIR}"
         INTERFACE_LINK_LIBRARIES "${PAHO_C_LIB}" 
     )
-else()
-    message(FATAL_ERROR "Could not find Paho libraries manually.")
 endif()
 
 # --- SQLITE3 MANUAL FIX ---
@@ -51,18 +49,12 @@ find_library(SQLITE3_LIB
 )
 
 if(SQLITE3_LIB AND SQLITE3_INCLUDE_DIR)
-    message(STATUS "Found SQLite3 Lib: ${SQLITE3_LIB}")
     add_library(sqlite3 UNKNOWN IMPORTED)
     set_target_properties(sqlite3 PROPERTIES
         IMPORTED_LOCATION "${SQLITE3_LIB}"
         INTERFACE_INCLUDE_DIRECTORIES "${SQLITE3_INCLUDE_DIR}"
     )
-else()
-    message(FATAL_ERROR "Could not find sqlite3.lib manually.")
 endif()
-
-find_package(CURL CONFIG REQUIRED)
-
 
 # --------------------------------------------------------
 # 3. Target 1: The Main Agent (Business Logic)
@@ -72,34 +64,34 @@ add_executable(VianaAgent
     # Entry Point
     src/Boot/AgentMain.cpp
 
-    # Core (Utilities) <--- UPDATED PATHS
+    # Core (Utilities)
     src/Core/Logger/CloudLogger.cpp
     src/Core/Logger/CloudLogger.h
     src/Core/Config/Config.h
 
-    # Application Layer (Orchestration)
+    # Application Layer
     src/Application/Agent/AgentWorker.cpp
     src/Application/Agent/AgentWorker.h
+    src/Application/Lifecycle/StateManager.h
 
-    # Infrastructure: Persistence (Database)
+    # Infrastructure: Persistence
     src/Infrastructure/Persistence/SqliteStore.cpp
     src/Infrastructure/Persistence/SqliteStore.h
 
-    # Infrastructure: Network (MQTT)
+    # Infrastructure: Network (NEW CLEAN CLIENTS)
     src/Infrastructure/Network/PahoMqttClient.cpp
     src/Infrastructure/Network/PahoMqttClient.h
+    src/Infrastructure/Network/CurlClient.cpp  
+    src/Infrastructure/Network/CurlClient.h    
 
-    # Infrastructure: Installers (Updates)
-    src/Infrastructure/Installers/MsiInstaller.cpp
-    src/Infrastructure/Installers/MsiInstaller.h
-
-    # Infrastructure: System (Hardware & Monitor)
+    # Infrastructure: System
     src/Infrastructure/System/WmiHardwareId.cpp
     src/Infrastructure/System/WmiHardwareId.h
     src/Infrastructure/System/SystemMonitor/SystemMonitor.cpp
     src/Infrastructure/System/SystemMonitor/SystemMonitor.h
+    src/Infrastructure/IPC/SharedMemory.h
     
-    # Domain Interfaces (Headers only, for IDE visibility)
+    # Domain Interfaces
     src/Domain/Interfaces/ICommChannel.h
     src/Domain/Interfaces/IDeviceStore.h
     src/Domain/Entities/DeviceConfig.h
@@ -119,23 +111,29 @@ target_link_libraries(VianaAgent PRIVATE
 # --------------------------------------------------------
 
 add_executable(VianaGuard 
-    # Entry Point (Service Mode)
+    # Entry Point
     src/Boot/ServiceMain.cpp
 
-    # Application Layer (Watchdog Logic)
+    # Application Layer
     src/Application/Guard/RescueClient.cpp
     src/Application/Guard/RescueClient.h
+    src/Application/Lifecycle/StateManager.h
 
-    # Infrastructure: Service Handler
+    # Infrastructure
     src/Infrastructure/System/WindowsService.cpp
+    src/Infrastructure/IPC/SharedMemory.h
+    src/Infrastructure/Network/WinInetClient.cpp # <--- NEW
+    src/Infrastructure/Network/WinInetClient.h   # <--- NEW
     
-    # Core (Logging) <--- UPDATED PATHS
+    # Core
     src/Core/Logger/CloudLogger.cpp 
     src/Core/Logger/CloudLogger.h
 )
 
 target_include_directories(VianaGuard PRIVATE src)
 
+# CRITICAL: Guard uses ONLY native Windows libs (No CURL!)
 target_link_libraries(VianaGuard PRIVATE 
-    CURL::libcurl
+    nlohmann_json::nlohmann_json
+    wininet
 )

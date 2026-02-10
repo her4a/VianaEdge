@@ -3,7 +3,7 @@
 #include <windows.h> // for CreateMutex
 
 int main() {
-    // 1. SINGLE INSTANCE CHECK (The Zombie Fix) 
+    // 1. SINGLE INSTANCE CHECK 
     // We try to create a unique "flag" in the Windows kernel.
     // "Global\" ensures it works even across different users (SYSTEM vs You).
     HANDLE hMutex = CreateMutexA(NULL, TRUE, "Global\\VianaAgentSingleInstanceMutex");

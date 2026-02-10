@@ -3,11 +3,13 @@
 #include "AgentWorker.h"
 #include "Core/Config/Config.h"
 #include "Infrastructure/System/SystemMonitor/SystemMonitor.h"
-#include "Core/Helpers/StringHelper.h" 
+#include "Infrastructure/IPC/SharedMemory.h"
+#include "Application/Lifecycle/StateManager.h"
+#include "Infrastructure/Network/CurlClient.h"
+
 #include <iostream>
 #include <thread>
 #include <nlohmann/json.hpp>
- 
 
 using namespace VianaEdge::Infrastructure;
 using json = nlohmann::json;
@@ -29,13 +31,11 @@ void AgentWorker::Initialize() {
     bool hasConfig = db.LoadConfig(storedId, storedPass);
 
     if (!hasConfig) {
-        // CASE A: First Run (New Machine)
         std::cout << "[INIT] First run detected. Saving Hardware ID." << std::endl;
         deviceId = hardwareSerial;
         db.SaveConfig(deviceId, VianaEdge::Config::MQTT_PASSWORD);
     } 
     else if (storedId != hardwareSerial) {
-        // CASE B: CLONE DETECTED! (The DB ID doesn't match the Motherboard)
         std::cout << "[ALERT] Identity Mismatch! I am a CLONE." << std::endl;
         std::cout << "[AUTO-HEAL] Overwriting Old ID (" << storedId << ") with New ID (" << hardwareSerial << ")" << std::endl;
         
@@ -43,22 +43,23 @@ void AgentWorker::Initialize() {
         db.SaveConfig(deviceId, VianaEdge::Config::MQTT_PASSWORD);
     } 
     else {
-        // CASE C: Normal Start (Matches)
         deviceId = storedId;   
         std::cout << "[INIT] Identity Verified: " << deviceId << std::endl;
-        
     }
 
     // 4. Init Logger
     logger = std::make_unique<CloudLogger>(mqtt, deviceId);
     logger->Log("INFO", "Agent Initialized with Hardware ID: " + deviceId);
 
-    // 5. Init System Monitor (NEW)
+    // 5. Init System Monitor
     monitor = std::make_unique<SystemMonitor>();
+
+    // 6. Init Shared Memory Heartbeat
+    heartbeat = std::make_unique<SharedMemory>("Local\\VianaHeartbeat", true);
+    std::cout << "[INIT] Shared Memory Heartbeat started." << std::endl;
 }
     
 void AgentWorker::FlushQueue() {
-    // 1. Ask DB for stored messages
     auto messages = db.GetOfflineMessages();
 
     if (messages.empty()) return;
@@ -66,26 +67,20 @@ void AgentWorker::FlushQueue() {
     std::cout << "[FLUSH] Found " << messages.size() << " offline messages. Sending..." << std::endl;
 
     for (const auto& msg : messages) {
-        int id = msg.id;
-        std::string topic = msg.topic;
-        std::string payload = msg.payload;
-
-        // 2. Try to send again
-        if (mqtt.Publish(topic, payload)) {
-            // 3. If success, delete from DB
-            db.DeleteMessage(id);
-            std::this_thread::sleep_for(std::chrono::milliseconds(100)); // Don't flood
+        if (mqtt.Publish(msg.topic, msg.payload)) {
+            db.DeleteMessage(msg.id);
+            std::this_thread::sleep_for(std::chrono::milliseconds(100)); 
         } else {
-            // If we fail again, stop trying
             break; 
         }
     }
 }
 
 void AgentWorker::Run() {
-    // 3. Connect
     mqtt.SetPassword(VianaEdge::Config::MQTT_PASSWORD); 
-if (mqtt.Connect()) {
+    
+    if (mqtt.Connect()) {
+        // --- START LAMBDA ---
         mqtt.SetMessageCallback([this](std::string topic, std::string payload) {
             std::cout << "[MQTT] Command Received: " << payload << std::endl;
 
@@ -99,17 +94,43 @@ if (mqtt.Connect()) {
                     if (cmd == "UPDATE") {
                         if (json.contains("url")) {
                             std::string updateUrl = json["url"];
-                            std::cout << "[OTA] Starting Remote Update..." << std::endl;
-                            this->installer.PerformUpdate(updateUrl);
+                            std::string version = json.value("version", "1.0.x");
+
+                            std::cout << "[OTA] Downloading Update: " << version << std::endl;
+
+                            // 1. SET STATE: DOWNLOADING
+                            StateManager stateMgr;
+                            stateMgr.SaveState(UpdateState::DOWNLOADING, version);
+                            
+                            // 2. DOWNLOAD (Using Clean Infrastructure Client)
+                            // Ideally, ensure this directory exists first
+                            std::string targetPath = "C:\\ProgramData\\VianaEdge\\Updates\\pending.msi";
+                            std::cout << "[OTA] Fetching from: " << updateUrl << std::endl;
+                            
+                            // CALL STATIC HELPER FROM INFRASTRUCTURE
+                            bool downloadSuccess = CurlClient::DownloadFile(updateUrl, targetPath); 
+
+                            if (downloadSuccess) {
+                                std::cout << "[OTA] Download Complete. Verifying..." << std::endl;
+                                
+                                // (Optional: Add SHA256 Hash Verification Here)
+
+                                // 3. SET STATE: STAGED
+                                std::cout << "[OTA] Staging for Install. Guard will take over." << std::endl;
+                                stateMgr.SaveState(UpdateState::STAGED, version, targetPath);
+                            } else {
+                                std::cerr << "[OTA] Download FAILED." << std::endl;
+                                stateMgr.SaveState(UpdateState::FAILED);
+                            }
                         }
                     }
-                    // COMMAND 2: RESTART SERVICE
+                    // COMMAND 2: RESTART
                     else if (cmd == "RESTART") {
                         std::cout << "[CMD] Remote Service Restart requested." << std::endl;
                         if (logger) logger->Log("WARN", "Remote Restart Triggered. Exiting...");
-                        exit(0); // Guard will restart us
+                        exit(0);
                     }
-                    // COMMAND 3: REBOOT SYSTEM
+                    // COMMAND 3: REBOOT
                     else if (cmd == "REBOOT") {
                         std::cout << "[CMD] Remote System Reboot requested!" << std::endl;
                         if (logger) logger->Log("WARN", "Remote Reboot Triggered. Rebooting system...");
@@ -120,26 +141,27 @@ if (mqtt.Connect()) {
             catch (...) {
                 std::cerr << "[MQTT] Failed to parse command JSON!" << std::endl;
             }    
-        });
-        
+        }); 
+        // --- END LAMBDA ---
+
         mqtt.Subscribe("viana/commands/" + deviceId);
         
         while(true) {
+            if (heartbeat) {
+                heartbeat->WriteHeartbeat();
+            }
+
             json j;
             j["status"] = "online";
             j["id"] = deviceId;
             j["timestamp"] = std::time(nullptr);
-
             
             if (monitor) {
-                // This calls the code in SystemMonitor.cpp to do the math
                 SystemMetrics m = monitor->GetMetrics();
-                
-                j["cpu_load"] = m.cpuLoad;    // e.g., 12.5
-                j["ram_usage_mb"] = m.ramUsage; // e.g., 45.2
-                j["disk_free_gb"] = m.diskFree; // e.g., 100.5
+                j["cpu_load"] = m.cpuLoad;
+                j["ram_usage_mb"] = m.ramUsage;
+                j["disk_free_gb"] = m.diskFree;
             }
-            // -------------------------------
 
             std::string topic = "viana/heartbeat/" + deviceId;
             std::string payload = j.dump();

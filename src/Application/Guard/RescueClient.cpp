@@ -1,23 +1,21 @@
 #include "RescueClient.h"
+#include "../../Infrastructure/Network/WinInetClient.h" // <--- NEW: Use the abstraction
 #include <iostream>
-#include <windows.h>
-#include <wininet.h>
 #include <filesystem>
 #include <nlohmann/json.hpp>
 
-// Link the Windows Internet library automatically
-#pragma comment(lib, "wininet.lib")
+
 
 using json = nlohmann::json;
+using namespace VianaEdge::Infrastructure;
 namespace fs = std::filesystem;
 
 void RescueClient::CheckForRescueCommands(const std::string& deviceId) {
     // 1. Construct URL
-    // In a real app, this comes from Config.h, e.g., "https://api.viana.com/rescue/"
     std::string url = "http://viana-cloud-mock.com/api/rescue/" + deviceId;
 
-    // 2. Poll the Cloud (Using Native Windows API)
-    std::string response = HttpGet(url);
+    // 2. Poll the Cloud (Using the new Clean Client)
+    std::string response = WinInetClient::Get(url);
 
     if (response.empty()) return; // No internet or no command
 
@@ -27,7 +25,7 @@ void RescueClient::CheckForRescueCommands(const std::string& deviceId) {
         // 3. Check for specific rescue command
         if (j.contains("command")) {
             std::string cmd = j["command"];
-            std::string param = j.value("url", ""); // specific for UPDATE or other params
+            std::string param = j.value("url", ""); 
 
             std::cout << "[RESCUE] HTTP Command received: " << cmd << std::endl;
             ExecuteCommand(cmd, param);
@@ -51,7 +49,8 @@ void RescueClient::ExecuteCommand(const std::string& cmd, const std::string& par
     }
     else if (cmd == "UPDATE" && !param.empty()) {
         std::cout << "[GUARD] Emergency OTA Update Triggered: " << param << std::endl;
-        // Logic to trigger OtaUpdater would go here if you moved OtaUpdater to Infrastructure
+        // In a real scenario, the Guard might download a "rescue MSI" here 
+        // using WinInetClient if the Agent is completely broken.
     }
 }
 
@@ -64,14 +63,14 @@ void RescueClient::ForceRestartAgent() {
 void RescueClient::PerformRollback() {
     std::cout << "[GUARD] Rolling back binary..." << std::endl;
     try {
-        fs::path backupPath = "VianaAgent.exe.bak"; // Matches OtaUpdater logic
+        fs::path backupPath = "VianaAgent.exe.bak"; 
         fs::path currentPath = "VianaAgent.exe";
 
         if (fs::exists(backupPath)) {
             // Overwrite current exe with backup
             fs::copy_file(backupPath, currentPath, fs::copy_options::overwrite_existing);
             std::cout << "[GUARD] Rollback successful." << std::endl;
-            ForceRestartAgent(); // Restart the restored version
+            ForceRestartAgent(); 
         } else {
             std::cerr << "[GUARD] Error: Backup file (.bak) not found!" << std::endl;
         }
@@ -81,29 +80,3 @@ void RescueClient::PerformRollback() {
     }
 }
 
-std::string RescueClient::HttpGet(const std::string& url) {
-    // 1. Initialize WinInet
-    HINTERNET hInt = InternetOpenA("VianaGuard", INTERNET_OPEN_TYPE_DIRECT, NULL, NULL, 0);
-    if (!hInt) return "";
-
-    // 2. Open URL
-    HINTERNET hFile = InternetOpenUrlA(hInt, url.c_str(), NULL, 0, INTERNET_FLAG_RELOAD, 0);
-    if (!hFile) {
-        InternetCloseHandle(hInt);
-        return "";
-    }
-
-    // 3. Read Response
-    std::string response;
-    char buffer[1024];
-    DWORD bytesRead;
-
-    while (InternetReadFile(hFile, buffer, sizeof(buffer), &bytesRead) && bytesRead > 0) {
-        response.append(buffer, bytesRead);
-    }
-
-    // 4. Clean Up
-    InternetCloseHandle(hFile);
-    InternetCloseHandle(hInt);
-    return response;
-}

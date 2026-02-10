@@ -1,5 +1,7 @@
 #include "../Infrastructure/System/WindowsService.h"
 #include "../Application/Guard/RescueClient.h"
+#include "../Infrastructure/IPC/SharedMemory.h"
+#include "../Application/Lifecycle/StateManager.h"
 #include <windows.h>
 #include <tlhelp32.h>
 #include <thread>
@@ -7,6 +9,30 @@
 #include <filesystem>
 
 namespace fs = std::filesystem;
+
+void KillAgentProcess() {
+    // Force kill the agent so we can restart a fresh one
+    system("taskkill /F /IM VianaAgent.exe >nul 2>&1");
+}
+
+// --- HELPER: RUN MSI UPDATE (NEW) ---
+void PerformUpdate(const std::string& msiPath) {
+    std::cout << "[GUARD] Executing update: " << msiPath << std::endl;
+    
+    // Construct Command: msiexec /i "PATH" /quiet /norestart
+    // /quiet = No UI
+    // /norestart = Don't reboot Windows automatically (we might want to do it manually)
+    std::string cmd = "msiexec.exe /i \"" + msiPath + "\" /quiet /norestart";
+    
+    // Execute
+    int result = system(cmd.c_str());
+    
+    if (result == 0) {
+        std::cout << "[GUARD] Update success." << std::endl;
+    } else {
+        std::cout << "[GUARD] Update failed. Error code: " << result << std::endl;
+    }
+}
 
 // --- HELPER: CHECK IF AGENT IS RUNNING ---
 bool IsAgentRunning(const std::wstring& processName) {
@@ -69,20 +95,65 @@ int main() {
     WindowsService service;
     RescueClient rescue; 
 
-    // 2. Run Service Loop
+    // 2. Setup Heartbeat Reader (We are NOT the creator = false)
+    SharedMemory heartbeat("Local\\VianaHeartbeat", false);
+    StateManager stateMgr;
+
+    // 3. Run Service Loop
     service.RunServiceLoop("VianaGuard", [&]() {
         
-        while (true) {
-            // --- A. WATCHDOG LOGIC ---
+        while (true) {  
+            // --- A. UPDATE CHECK (The "Unbrickable" Logic) ---
+            std::string updateFile;
+            UpdateState currentState = stateMgr.LoadState(updateFile);
+
+            if (currentState == UpdateState::STAGED) {
+                std::cout << "[GUARD] Found STAGED update. Starting upgrade..." << std::endl;
+                
+                // 1. Mark as INSTALLING (Audit trail)
+                stateMgr.SaveState(UpdateState::INSTALLING);
+                
+                // 2. Kill the Agent (Safety First - release file locks)
+                KillAgentProcess();
+                
+                // 3. Run the MSI
+                // Note: If the MSI updates the Guard too, the service might restart here.
+                PerformUpdate(updateFile);
+                
+                // 4. Clear State (Reset to IDLE so we don't loop forever)
+                stateMgr.ClearState();
+                
+                // 5. Restart Agent immediately after update
+                StartAgent();
+                
+                // Skip the rest of the loop this time
+                std::this_thread::sleep_for(std::chrono::seconds(5));
+                continue; 
+            }
+            bool needsRestart = false;
+
+            // --- CHECK A: IS IT MISSING? ---
             if (!IsAgentRunning(L"VianaAgent.exe")) {
+                std::cout << "[GUARD] Agent process missing. Launching..." << std::endl;
+                needsRestart = true;
+            }
+            // --- CHECK B: IS IT FROZEN? (The Zombie Check) ---
+            // If process exists, but memory hasn't updated in 30 seconds -> Kill it.
+            else if (heartbeat.IsValid() && heartbeat.IsStale(30000)) {
+                std::cout << "[GUARD] Agent is frozen (Heartbeat Stale > 30s). Killing..." << std::endl;
+                KillAgentProcess();
+                needsRestart = true;
+            }
+
+            // --- ACTION: RESTART IF NEEDED ---
+            if (needsRestart) {
                 StartAgent();
             }
 
-            // --- B. RESCUE LOGIC ---
+            // --- C. RESCUE LOGIC ---
             rescue.CheckForRescueCommands("device_123"); 
 
-            // --- C. SLEEP ---
-            // Check every 5 seconds (Fast enough to recover, slow enough to save CPU)
+            // --- D. SLEEP ---
             std::this_thread::sleep_for(std::chrono::seconds(5));
         }
     });
