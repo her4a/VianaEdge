@@ -30,7 +30,7 @@
 #pragma once
 #include <string>
 
-// WRAP IT IN THE NAMESPACE
+
 namespace VianaEdge::Domain {
 
     struct DeviceConfig {
