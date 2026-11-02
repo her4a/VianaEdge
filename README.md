@@ -56,7 +56,7 @@ To build the installer, first build the project, then use WiX tools such as `can
 - Keep `.gitignore` and project metadata alongside this document.
 - Ensure the `VianaEdge/` source tree and `vcpkg/` dependency manifest remain committed.
 
-## Resume-Friendly Summary
+## Summary
 
 This repository demonstrates:
 
